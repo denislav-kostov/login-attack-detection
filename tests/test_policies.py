@@ -129,3 +129,11 @@ def test_client_can_tolerate_obvious_bots(lab, monkeypatch):
 def test_password_manager_is_not_an_obvious_bot(lab):
     filled = {"webdriver": False, "mouse_moves": 0, "key_presses": 0, "ms_to_submit": 300}
     assert lab.attempt(0, ok=True, behaviour=filled).action == "allow"
+
+
+def test_shared_computer_with_a_password_manager_is_allowed(lab):
+    filled = {"webdriver": False, "mouse_moves": 0, "key_presses": 0, "ms_to_submit": 300}
+    results = [lab.attempt(i * i * 20, f"user{i}@example.com", ok=True, behaviour=filled) for i in range(4)]
+    assert "many_accounts_per_device" in results[3].signals
+    assert results[3].bot >= 60
+    assert results[3].action == "allow"

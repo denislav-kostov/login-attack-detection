@@ -39,12 +39,15 @@ class Assessment(NamedTuple):
     signals: tuple[str, ...]
 
 
+# Clues that a program, not a person, is making the attempts.
+AUTOMATION = {"automation_browser", "headless_browser", "steady_rhythm"}
+
 # Checked from top to bottom. The first match decides.
 POLICIES = (
     Policy("burst", "deny", lambda f: "burst_failures" in f.signals),
     Policy(
         "credential_stuffing", "deny",
-        lambda f: "many_accounts_per_device" in f.signals and f.bot >= s.CHALLENGE_SCORE,
+        lambda f: "many_accounts_per_device" in f.signals and bool(AUTOMATION & f.signals),
     ),
     Policy("obvious_bot", "deny", lambda f: f.bot >= s.BOT_DENY_SCORE),
     Policy("brute_force", "challenge", lambda f: "many_failures_per_account" in f.signals),
