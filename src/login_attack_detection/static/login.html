@@ -46,8 +46,11 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email: form.email.value, password: form.password.value, telemetry }),
     });
-    document.querySelector("[role=status]").textContent = answer.ok
-      ? "Успешен вход / Logged in"
+    const { ok, action } = await answer.json();
+    document.querySelector("[role=status]").textContent =
+      action === "deny" ? "Опитът е спрян / Attempt blocked"
+      : action === "challenge" ? "Нужна е допълнителна проверка / Extra check needed"
+      : ok ? "Успешен вход / Logged in"
       : "Грешен имейл или парола / Wrong email or password";
     opened = performance.now(); mouseMoves = 0; keyPresses = 0;
   });

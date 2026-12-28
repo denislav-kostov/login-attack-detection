@@ -1,0 +1,93 @@
+"""Signals, two risk scores and five policies for one login attempt."""
+
+import sqlite3
+from collections.abc import Callable
+from contextlib import closing
+from pathlib import Path
+from typing import Literal, NamedTuple
+
+from login_attack_detection import settings as s
+from login_attack_detection.metrics import Metrics, measure
+
+Action = Literal["allow", "challenge", "deny"]
+
+
+class Facts(NamedTuple):
+    """What a policy may look at."""
+
+    signals: frozenset[str]
+    bot: int
+    ato: int
+    password_ok: bool
+
+
+class Policy(NamedTuple):
+    """A condition and the action returned when it matches."""
+
+    name: str
+    action: Action
+    matches: Callable[[Facts], bool]
+
+
+class Assessment(NamedTuple):
+    """The decision about one attempt and the reasons for it."""
+
+    action: Action
+    policy: str
+    bot: int
+    ato: int
+    signals: tuple[str, ...]
+
+
+# Checked from top to bottom. The first match decides.
+POLICIES = (
+    Policy("burst", "deny", lambda f: "burst_failures" in f.signals),
+    Policy(
+        "credential_stuffing", "deny",
+        lambda f: "many_accounts_per_device" in f.signals and f.bot >= s.CHALLENGE_SCORE,
+    ),
+    Policy("brute_force", "challenge", lambda f: "many_failures_per_account" in f.signals),
+    Policy("stolen_password", "challenge", lambda f: f.password_ok and f.ato >= s.CHALLENGE_SCORE),
+    Policy("robot_rhythm", "challenge", lambda f: {"steady_rhythm", "no_mouse"} <= f.signals),
+)
+
+
+def find_signals(event: sqlite3.Row, metrics: Metrics) -> frozenset[str]:
+    """The ten yes/no findings about an attempt."""
+    found = {
+        "automation_browser": bool(event["webdriver"]),
+        "headless_browser": "headless" in event["user_agent"].lower(),
+        "no_key_presses": event["key_presses"] == 0,
+        "fast_submit": event["ms_to_submit"] < s.FAST_SUBMIT_MS,
+        "no_mouse": event["mouse_moves"] == 0,
+        "new_device": metrics.new_device,
+        "burst_failures": metrics.burst_failures >= s.BURST_FAILURES,
+        "many_accounts_per_device": metrics.accounts_per_device >= s.STUFFING_ACCOUNTS,
+        "many_failures_per_account": metrics.failures_per_account >= s.BRUTE_FORCE_FAILURES,
+        "steady_rhythm": metrics.steady_rhythm,
+    }
+    return frozenset(name for name, present in found.items() if present)
+
+
+def score(signals: frozenset[str], points: dict[str, int]) -> int:
+    """Add the points of the present signals, at most 100."""
+    return min(100, sum(points.get(name, 0) for name in signals))
+
+
+def assess(db: Path, event_id: int) -> Assessment:
+    """Decide what to do with one recorded attempt."""
+    with closing(sqlite3.connect(db)) as con:
+        con.row_factory = sqlite3.Row
+        event = con.execute("SELECT * FROM login_events WHERE id = ?", (event_id,)).fetchone()
+        signals = find_signals(event, measure(con, event_id))
+    bot = score(signals, s.BOT_POINTS)
+    ato = score(signals, s.ATO_POINTS) if event["known_account"] else 0
+    facts = Facts(signals, bot, ato, event["status"] == "succeeded")
+    hit = next((p for p in POLICIES if p.matches(facts)), None)
+    return Assessment(
+        action=hit.action if hit else "allow",
+        policy=hit.name if hit else "default",
+        bot=bot,
+        ato=ato,
+        signals=tuple(sorted(signals)),
+    )

@@ -79,3 +79,18 @@ def test_invalid_telemetry_is_rejected_and_not_recorded(client, db, bad):
 def test_login_page_is_served(client):
     page = client.get("/")
     assert page.status_code == 200 and "<form" in page.text
+
+
+def test_denied_attempt_answers_the_same_for_right_and_wrong_password(client):
+    for _ in range(10):
+        login(client, "anna@example.com", "nope")
+    wrong = login(client, "anna@example.com", "nope")
+    right = login(client, "anna@example.com", "anna-demo-1")
+    assert (wrong.status_code, wrong.json()) == (right.status_code, right.json())
+    assert right.status_code == 403
+
+
+def test_every_event_gets_a_decision(client, db):
+    login(client, "anna@example.com", "anna-demo-1")
+    with sqlite3.connect(db) as con:
+        assert con.execute("SELECT action, policy FROM event_log").fetchall() == [("allow", "default")]
