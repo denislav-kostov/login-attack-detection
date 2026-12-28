@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="bg">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,10 +17,10 @@
 </head>
 <body>
 <form>
-  <h1>Вход / Log in</h1>
-  <label>Имейл / Email <input name="email" type="email" required autocomplete="off"></label>
-  <label>Парола / Password <input name="password" type="password" required autocomplete="off"></label>
-  <button>Влез / Log in</button>
+  <h1>Log in</h1>
+  <label>Email <input name="email" type="email" required autocomplete="off"></label>
+  <label>Password <input name="password" type="password" required autocomplete="off"></label>
+  <button>Log in</button>
   <p role="status"></p>
 </form>
 <script>
@@ -48,10 +48,10 @@
     });
     const { ok, action } = await answer.json();
     document.querySelector("[role=status]").textContent =
-      action === "deny" ? "Опитът е спрян / Attempt blocked"
-      : action === "challenge" ? "Нужна е допълнителна проверка / Extra check needed"
-      : ok ? "Успешен вход / Logged in"
-      : "Грешен имейл или парола / Wrong email or password";
+      action === "deny" ? "Attempt blocked"
+      : action === "challenge" ? "Extra check needed"
+      : ok ? "Logged in"
+      : "Wrong email or password";
     opened = performance.now(); mouseMoves = 0; keyPresses = 0;
   });
 </script>
