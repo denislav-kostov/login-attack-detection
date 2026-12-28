@@ -30,7 +30,8 @@ def test_attempts_are_in_time_order(attempts):
 
 def test_people_only_use_their_own_account(attempts):
     for actor in {a.actor for a in attempts if a.group in sim.PEOPLE}:
-        assert len({a.email for a in attempts if a.actor == actor}) == 1
+        emails = {a.email for a in attempts if a.actor == actor}
+        assert emails <= {f"{actor}@example.com", f"{actor}@exmaple.com"}
 
 
 def test_office_shares_one_address_and_a_few_laptop_models(attempts):
@@ -42,6 +43,7 @@ def test_office_shares_one_address_and_a_few_laptop_models(attempts):
 def test_hiding_bot_leaves_no_automation_flag_and_changes_device(attempts):
     bot = [a for a in attempts if a.group == "hiding_bot"]
     assert not any(a.telemetry.webdriver or "Headless" in a.user_agent for a in bot)
+    assert len({a.ip for a in bot}) == 1
     per_device = Counter(a.telemetry.screen for a in bot)
     assert max(per_device.values()) == 3
 
@@ -62,3 +64,13 @@ def test_simple_bot_steals_nothing(tmp_path: Path, attempts):
     result = sim.replay(attempts, tmp_path / "day.db")
     assert result["simple_bot"].stopped_attempts == result["simple_bot"].attempts
     assert result["simple_bot"].logins == 0
+
+
+def test_some_people_share_the_address_of_the_hiding_bot(attempts):
+    address = {g: {a.ip for a in attempts if a.group == g and not a.history} for g in ("mobile_network", "hiding_bot")}
+    assert address["mobile_network"] == address["hiding_bot"]
+
+
+def test_hiding_bot_loses_most_accounts(tmp_path: Path):
+    stolen = [sim.replay(sim.make_day(seed), tmp_path / f"{seed}.db")["hiding_bot"].logins for seed in (1, 2, 3)]
+    assert sum(stolen) < 3

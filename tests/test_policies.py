@@ -25,11 +25,12 @@ class Lab:
     def attempt(
         self, second: float, email: str = "anna@example.com", *, ok: bool = False,
         known: bool = True, behaviour: dict = HUMAN, screen: str = "1512x982", agent: str = "Chrome",
+        ip: str = "10.0.0.1",
     ) -> Assessment:
         """Record one attempt and return what the policies say about it."""
         telemetry = Telemetry(platform="Mac", timezone="Europe/Sofia", screen=screen, **behaviour)
         event_id = store.record(
-            self.db, email=email, known=known, ok=ok, ip="10.0.0.1", user_agent=agent,
+            self.db, email=email, known=known, ok=ok, ip=ip, user_agent=agent,
             telemetry=telemetry, at=START + timedelta(seconds=second),
         )
         result = assess(self.db, event_id)
@@ -99,10 +100,10 @@ def test_first_device_of_an_account_is_not_new(lab):
     assert "new_device" not in lab.attempt(0, ok=True).signals
 
 
-def test_clockwork_attempts_are_challenged(lab):
+def test_clockwork_attempts_have_a_rhythm(lab):
     results = [lab.attempt(i * 5, behaviour=ENTER) for i in range(6)]
-    assert results[4].action == "allow"
-    assert (results[5].action, results[5].policy) == ("challenge", "robot_rhythm")
+    assert "steady_rhythm" not in results[4].signals
+    assert "steady_rhythm" in results[5].signals
 
 
 def test_uneven_attempts_have_no_rhythm(lab):
@@ -137,3 +138,45 @@ def test_shared_computer_with_a_password_manager_is_allowed(lab):
     assert "many_accounts_per_device" in results[3].signals
     assert results[3].bot >= 60
     assert results[3].action == "allow"
+
+
+def leaked(lab, number: int, ip: str = "10.0.0.1"):
+    """A leaked pair without an account here, each from a new device."""
+    return lab.attempt(number * 60 + number**2, f"x{number}@example.net", known=False,
+                       screen=f"{number}x{number}", ip=ip)
+
+
+def test_changing_devices_does_not_hide_a_leaked_list(lab):
+    results = [leaked(lab, i) for i in range(5)]
+    assert [r.action for r in results[:4]] == ["allow"] * 4
+    assert (results[4].action, results[4].policy) == ("challenge", "leaked_list")
+
+
+def test_working_password_from_a_leaked_list_is_challenged(lab):
+    for i in range(5):
+        leaked(lab, i)
+    result = lab.attempt(500, ok=True, screen="9x9")
+    assert (result.action, result.policy) == ("challenge", "leaked_list")
+
+
+def test_leaked_list_from_another_address_does_not_matter(lab):
+    for i in range(5):
+        leaked(lab, i, ip="10.0.0.2")
+    assert lab.attempt(500, ok=True).action == "allow"
+
+
+def test_office_where_everyone_has_an_account_is_allowed(lab):
+    results = [lab.attempt(i * 30 + i * i, f"o{i}@example.com", ok=i % 4 > 0, screen=f"{i}x1") for i in range(30)]
+    assert {r.action for r in results} == {"allow"}
+
+
+def test_there_are_six_policies_and_ten_signals(lab):
+    from login_attack_detection.policies import POLICIES, SIGNALS
+    assert (len(POLICIES), len(SIGNALS)) == (6, 10)
+
+
+def test_neighbour_on_their_usual_device_is_not_disturbed(lab):
+    lab.attempt(-86400, ok=True)
+    for i in range(5):
+        leaked(lab, i)
+    assert lab.attempt(500, ok=True).action == "allow"

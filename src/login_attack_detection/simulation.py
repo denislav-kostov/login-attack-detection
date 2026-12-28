@@ -16,15 +16,17 @@ from login_attack_detection.models import Telemetry
 from login_attack_detection.policies import assess
 
 PEOPLE = {
-    "ordinary": 90,          # logs in, sometimes with one typo
+    "ordinary": 60,          # logs in, sometimes with one typo
     "password_manager": 30,  # the form is filled in and sent at once
     "forgot_password": 20,   # tries many old passwords
     "impatient": 5,          # keeps pressing Enter on a wrong password
     "family_computer": 15,   # five people on each computer
     "office": 30,            # one address and only five laptop models
     "new_phone": 10,         # first login from a new device
+    "mobile_network": 30,    # share one address with the hiding bot
 }
 BOTS = ("simple_bot", "hiding_bot")
+SHARED_ADDRESS = "10.9.0.2"
 MORNING = datetime(2026, 12, 28, 9, 0, 0)
 CHROME = "Mozilla/5.0 Chrome/161.0 Safari/537.36"
 
@@ -89,12 +91,16 @@ def person(rng: random.Random, group: str, number: int) -> list[Attempt]:
         screen, ip = f"1366x{700 + number // 5}", f"10.2.0.{1 + number // 5}"
     if group == "office":
         screen, ip = f"1512x{900 + number % 5}", "10.3.0.1"
+    if group == "mobile_network":
+        ip = SHARED_ADDRESS
     at = MORNING + timedelta(seconds=rng.uniform(0, 3600))
     result = []
 
-    def add(when: datetime, ok: bool, telemetry: Telemetry, history: bool = False) -> None:
-        email = f"{actor}@example.com"
-        result.append(Attempt(when, group, actor, email, True, ok, ip, CHROME, telemetry, history))
+    def add(
+        when: datetime, ok: bool, telemetry: Telemetry, history: bool = False, known: bool = True
+    ) -> None:
+        email = f"{actor}@example.com" if known else f"{actor}@exmaple.com"
+        result.append(Attempt(when, group, actor, email, known, ok, ip, CHROME, telemetry, history))
 
     before = device(rng) if group == "new_phone" else screen
     add(at - timedelta(days=1), True, typed(rng, before), history=True)
@@ -112,7 +118,7 @@ def person(rng: random.Random, group: str, number: int) -> list[Attempt]:
         add(at + timedelta(seconds=rng.uniform(5, 40)), True, typed(rng, screen))
     else:
         if rng.random() < 0.15:
-            add(at, False, typed(rng, screen))
+            add(at, False, typed(rng, screen), known=rng.random() < 0.7)  # typo in password or email
             at += timedelta(seconds=rng.uniform(5, 30))
         add(at, True, filled(rng, screen) if group == "password_manager" else typed(rng, screen))
     return result
@@ -134,7 +140,7 @@ def bot(rng: random.Random, group: str, victims: list[str]) -> list[Attempt]:
             rng, screen, webdriver=True, mouse_moves=0, key_presses=0, ms_to_submit=rng.randint(40, 120)
         )
         agent = CHROME if hiding else CHROME.replace("Chrome", "HeadlessChrome")
-        ip = "10.9.0.2" if hiding else "10.9.0.1"
+        ip = SHARED_ADDRESS if hiding else "10.9.0.1"
         result.append(Attempt(at, group, group, email, known, ok, ip, agent, telemetry))
         at += timedelta(seconds=rng.uniform(8, 70) if hiding else 1.0)
     return result

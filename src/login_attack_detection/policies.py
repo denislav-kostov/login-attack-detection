@@ -19,6 +19,7 @@ class Facts(NamedTuple):
     bot: int
     ato: int
     password_ok: bool
+    trusted_device: bool
 
 
 class Policy(NamedTuple):
@@ -39,6 +40,12 @@ class Assessment(NamedTuple):
     signals: tuple[str, ...]
 
 
+SIGNALS = (
+    "automation_browser", "headless_browser", "no_key_presses", "fast_submit", "steady_rhythm",
+    "new_device", "burst_failures", "many_accounts_per_device", "many_failures_per_account",
+    "many_unknown_emails",
+)
+
 # Clues that a program, not a person, is making the attempts.
 AUTOMATION = {"automation_browser", "headless_browser", "steady_rhythm"}
 
@@ -50,9 +57,12 @@ POLICIES = (
         lambda f: "many_accounts_per_device" in f.signals and bool(AUTOMATION & f.signals),
     ),
     Policy("obvious_bot", "deny", lambda f: f.bot >= s.BOT_DENY_SCORE),
+    Policy(
+        "leaked_list", "challenge",
+        lambda f: "many_unknown_emails" in f.signals and not f.trusted_device,
+    ),
     Policy("brute_force", "challenge", lambda f: "many_failures_per_account" in f.signals),
     Policy("stolen_password", "challenge", lambda f: f.password_ok and f.ato >= s.CHALLENGE_SCORE),
-    Policy("robot_rhythm", "challenge", lambda f: {"steady_rhythm", "no_mouse"} <= f.signals),
 )
 
 
@@ -63,14 +73,14 @@ def find_signals(event: sqlite3.Row, metrics: Metrics) -> frozenset[str]:
         "headless_browser": "headless" in event["user_agent"].lower(),
         "no_key_presses": event["key_presses"] == 0,
         "fast_submit": event["ms_to_submit"] < s.FAST_SUBMIT_MS,
-        "no_mouse": event["mouse_moves"] == 0,
         "new_device": metrics.new_device,
         "burst_failures": metrics.burst_failures >= s.BURST_FAILURES,
         "many_accounts_per_device": metrics.accounts_per_device >= s.STUFFING_ACCOUNTS,
         "many_failures_per_account": metrics.failures_per_account >= s.BRUTE_FORCE_FAILURES,
+        "many_unknown_emails": metrics.unknown_emails_per_address >= s.LEAKED_LIST_EMAILS,
         "steady_rhythm": metrics.steady_rhythm,
     }
-    return frozenset(name for name, present in found.items() if present)
+    return frozenset(name for name in SIGNALS if found[name])
 
 
 def score(signals: frozenset[str], points: dict[str, int]) -> int:
@@ -83,10 +93,11 @@ def assess(db: Path, event_id: int) -> Assessment:
     with closing(sqlite3.connect(db)) as con:
         con.row_factory = sqlite3.Row
         event = con.execute("SELECT * FROM login_events WHERE id = ?", (event_id,)).fetchone()
-        signals = find_signals(event, measure(con, event_id))
+        metrics = measure(con, event_id)
+    signals = find_signals(event, metrics)
     bot = score(signals, s.BOT_POINTS)
     ato = score(signals, s.ATO_POINTS) if event["known_account"] else 0
-    facts = Facts(signals, bot, ato, event["status"] == "succeeded")
+    facts = Facts(signals, bot, ato, event["status"] == "succeeded", metrics.trusted_device)
     hit = next((p for p in POLICIES if p.matches(facts)), None)
     return Assessment(
         action=hit.action if hit else "allow",

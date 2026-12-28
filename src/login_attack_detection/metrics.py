@@ -32,6 +32,16 @@ WHERE e.id <= now.id
   AND e.created_at >= strftime('%Y-%m-%d %H:%M:%f', now.created_at, '-' || :seconds || ' seconds')
 """
 
+# A leaked list is full of people who never had an account here. The device does not matter.
+UNKNOWN_EMAILS_PER_ADDRESS = """
+SELECT COUNT(DISTINCT e.email)
+FROM login_events AS e JOIN login_events AS now ON now.id = :id
+WHERE e.id <= now.id
+  AND e.ip = now.ip
+  AND e.known_account = 0
+  AND e.created_at >= strftime('%Y-%m-%d %H:%M:%f', now.created_at, '-' || :seconds || ' seconds')
+"""
+
 # Pauses between the last attempts of the device: LAG() reads the previous row.
 RHYTHM = """
 WITH recent AS (
@@ -66,8 +76,10 @@ class Metrics(NamedTuple):
     burst_failures: int
     accounts_per_device: int
     failures_per_account: int
+    unknown_emails_per_address: int
     steady_rhythm: bool
     new_device: bool
+    trusted_device: bool
 
 
 def measure(con: sqlite3.Connection, event_id: int) -> Metrics:
@@ -83,6 +95,8 @@ def measure(con: sqlite3.Connection, event_id: int) -> Metrics:
         burst_failures=one(FAILURES_PER_DEVICE, s.BURST_SECONDS)[0],
         accounts_per_device=one(ACCOUNTS_PER_DEVICE, s.STUFFING_SECONDS)[0],
         failures_per_account=one(FAILURES_PER_ACCOUNT, s.BRUTE_FORCE_SECONDS)[0],
+        unknown_emails_per_address=one(UNKNOWN_EMAILS_PER_ADDRESS, s.LEAKED_LIST_SECONDS)[0],
         steady_rhythm=attempts >= s.RHYTHM_ATTEMPTS and spread <= s.RHYTHM_SPREAD_MS,
         new_device=logins > 0 and from_this_device == 0,
+        trusted_device=from_this_device > 0,
     )

@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS login_events (
 );
 CREATE INDEX IF NOT EXISTS by_device ON login_events (device_id, created_at);
 CREATE INDEX IF NOT EXISTS by_email ON login_events (email, created_at);
+CREATE INDEX IF NOT EXISTS by_ip ON login_events (ip, created_at);
 CREATE TABLE IF NOT EXISTS assessments (
     event_id  INTEGER PRIMARY KEY REFERENCES login_events (id),
     action    TEXT NOT NULL CHECK (action IN ('allow', 'challenge', 'deny')),
