@@ -124,6 +124,7 @@ def test_obvious_bot_is_denied_on_its_first_attempt_even_with_the_right_password
 
 def test_client_can_tolerate_obvious_bots(lab, monkeypatch):
     monkeypatch.setattr("login_attack_detection.settings.BOT_DENY_SCORE", 101)
+    monkeypatch.setattr("login_attack_detection.settings.CHALLENGE_AUTOMATED_LOGIN", False)
     assert lab.attempt(0, ok=True, behaviour=BOT, agent="HeadlessChrome").action == "allow"
 
 
@@ -180,3 +181,13 @@ def test_neighbour_on_their_usual_device_is_not_disturbed(lab):
     for i in range(5):
         leaked(lab, i)
     assert lab.attempt(500, ok=True).action == "allow"
+
+
+def test_automated_browser_with_a_working_password_is_challenged_at_once(lab):
+    careful = HUMAN | {"webdriver": True}
+    result = lab.attempt(0, ok=True, behaviour=careful)
+    assert (result.action, result.policy) == ("challenge", "stolen_password")
+
+
+def test_automated_browser_with_a_wrong_password_waits_for_other_policies(lab):
+    assert lab.attempt(0, behaviour=HUMAN | {"webdriver": True}).action == "allow"

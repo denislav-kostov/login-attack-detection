@@ -20,6 +20,7 @@ FAST_SUBMIT_MS = 500         # the form was sent faster than this
 
 # Depends on the client: 101 switches it off, for a site that accepts automation.
 BOT_DENY_SCORE = 90          # a bot score that is denied at once
+CHALLENGE_AUTOMATED_LOGIN = True  # a working password typed by an automated browser
 CHALLENGE_SCORE = 60         # a risk score that is worth an extra check
 
 BOT_POINTS = {

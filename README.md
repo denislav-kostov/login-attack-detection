@@ -55,7 +55,7 @@ attempt -> counters (SQL) -> 10 signals -> bot score and account-takeover score 
 | `obvious_bot` | bot score of 90 or more, already on the first attempt | deny | several clear signs at once; a client that welcomes automation can switch it off |
 | `leaked_list` | 5 different emails without an account here, from one address in 1 hour, unless the device is known for the account | challenge | an address can be shared, so innocent neighbours must be able to continue |
 | `brute_force` | 10 failures on one account in 1 hour, from any device | challenge | deny would also keep the real owner out |
-| `stolen_password` | correct password, but an account-takeover score of 60 or more | challenge | it may be the owner on a new device |
+| `stolen_password` | correct password, but an account-takeover score of 60 or more or an automated browser | challenge | it may be the owner on a new device or with a tool they trust |
 
 The rule behind the actions: **deny when only the attacker is hit, challenge when an innocent person could be.**
 
@@ -92,6 +92,7 @@ uv run python -m login_attack_detection.simulation
 - **Policies that only looked at repetition.** The first three attempts of an obvious bot were allowed, even with a correct password. `obvious_bot` closes that. It also blocks harmless automation, such as a client's own tests, so `BOT_DENY_SCORE` is a setting each client decides on.
 - **Counting only by device and account.** A bot that changed its device every three accounts stayed under every limit and got into all 60 accounts. What it could not change was its list: most of the emails had no account here.
 - **Counting only by address.** The first version of `leaked_list` stopped that bot but also challenged 87% of the innocent people behind the same mobile address. Letting through devices already known for the account brought that down to 4%.
+- **Waiting for a counter.** In a live run the smart bot logged in as Diana on its seventh attempt; `leaked_list` started on the eighth. A counter always lets the first attempts through. `stolen_password` now also looks at the attempt itself: a working password in an automated browser is challenged at once. A bot that hides that flag still has those first attempts.
 - **Counting one clue twice.** `credential_stuffing` first required many accounts per device and a bot score of 60, but that same signal already gave 40 of the points. A shared computer with a password manager would have reached 65 and been denied. The policy now asks for a separate sign of automation.
 
 ## Boundaries

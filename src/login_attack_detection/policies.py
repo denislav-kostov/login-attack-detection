@@ -49,6 +49,13 @@ SIGNALS = (
 # Clues that a program, not a person, is making the attempts.
 AUTOMATION = {"automation_browser", "headless_browser", "steady_rhythm"}
 
+
+def looks_stolen(f: Facts) -> bool:
+    """A working password that its owner is probably not the one using."""
+    automated = s.CHALLENGE_AUTOMATED_LOGIN and "automation_browser" in f.signals
+    return f.password_ok and (automated or f.ato >= s.CHALLENGE_SCORE)
+
+
 # Checked from top to bottom. The first match decides.
 POLICIES = (
     Policy("burst", "deny", lambda f: "burst_failures" in f.signals),
@@ -62,7 +69,7 @@ POLICIES = (
         lambda f: "many_unknown_emails" in f.signals and not f.trusted_device,
     ),
     Policy("brute_force", "challenge", lambda f: "many_failures_per_account" in f.signals),
-    Policy("stolen_password", "challenge", lambda f: f.password_ok and f.ato >= s.CHALLENGE_SCORE),
+    Policy("stolen_password", "challenge", looks_stolen),
 )
 
 
