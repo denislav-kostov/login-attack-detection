@@ -2,6 +2,15 @@
 
 A small lab for one question: how do you tell a login attack from ordinary people who mistype their password?
 
+The same bot, the same six leaked passwords, one of which still works:
+
+| Account | Password | Without policies | With policies |
+| --- | --- | --- | --- |
+| anna, ivan, boris, maria, emil | wrong | wrong password | stopped |
+| **diana** | **correct** | **LOGGED IN** | **stopped** |
+
+This is one simple bot that does not hide. A bot that does is step 5.
+
 Status: the login site records every attempt and six policies decide about it. The policies have only been tried on test cases, one simple bot and the author's own attempts, not yet on a mix of ordinary users and attackers, so there is no measured detection rate.
 
 1. **Login site that records every attempt** (done)
