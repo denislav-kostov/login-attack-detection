@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login lab</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+         background: #0b0e13; color: #f4f7fb; font: 16px system-ui, sans-serif; }
+  form { width: min(340px, 90vw); display: grid; gap: 14px; }
+  input, button { font: inherit; padding: 12px; border-radius: 8px; border: 1px solid #5b6b82; }
+  input { background: #151b24; color: inherit; width: 100%; box-sizing: border-box; }
+  button { background: #7cc4ff; color: #06121f; font-weight: 700; cursor: pointer; }
+  :focus-visible { outline: 3px solid #ffd166; }
+</style>
+</head>
+<body>
+<form>
+  <h1>Вход / Log in</h1>
+  <label>Имейл / Email <input name="email" type="email" required autocomplete="off"></label>
+  <label>Парола / Password <input name="password" type="password" required autocomplete="off"></label>
+  <button>Влез / Log in</button>
+  <p role="status"></p>
+</form>
+<script>
+  // The lab's "SDK": it watches how the form is used and sends that with the login.
+  let opened = performance.now(), mouseMoves = 0, keyPresses = 0;
+  addEventListener("mousemove", () => mouseMoves++);
+  addEventListener("keydown", () => keyPresses++);
+
+  const form = document.querySelector("form");
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const telemetry = {
+      platform: navigator.platform,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      screen: `${screen.width}x${screen.height}`,
+      webdriver: navigator.webdriver === true,
+      mouse_moves: mouseMoves,
+      key_presses: keyPresses,
+      ms_to_submit: Math.round(performance.now() - opened),
+    };
+    const answer = await fetch("/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: form.email.value, password: form.password.value, telemetry }),
+    });
+    document.querySelector("[role=status]").textContent = answer.ok
+      ? "Успешен вход / Logged in"
+      : "Грешен имейл или парола / Wrong email or password";
+    opened = performance.now(); mouseMoves = 0; keyPresses = 0;
+  });
+</script>
+</body>
+</html>
