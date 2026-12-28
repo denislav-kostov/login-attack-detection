@@ -114,3 +114,18 @@ def test_scores_never_exceed_100(lab):
     for i in range(4):
         result = lab.attempt(i * 15, f"u{i}@example.com", behaviour=BOT, agent="HeadlessChrome")
     assert result.bot == 100
+
+
+def test_obvious_bot_is_denied_on_its_first_attempt_even_with_the_right_password(lab):
+    result = lab.attempt(0, ok=True, behaviour=BOT, agent="HeadlessChrome")
+    assert (result.action, result.policy) == ("deny", "obvious_bot")
+
+
+def test_client_can_tolerate_obvious_bots(lab, monkeypatch):
+    monkeypatch.setattr("login_attack_detection.settings.BOT_DENY_SCORE", 101)
+    assert lab.attempt(0, ok=True, behaviour=BOT, agent="HeadlessChrome").action == "allow"
+
+
+def test_password_manager_is_not_an_obvious_bot(lab):
+    filled = {"webdriver": False, "mouse_moves": 0, "key_presses": 0, "ms_to_submit": 300}
+    assert lab.attempt(0, ok=True, behaviour=filled).action == "allow"

@@ -1,4 +1,4 @@
-"""Signals, two risk scores and five policies for one login attempt."""
+"""Signals, two risk scores and six policies for one login attempt."""
 
 import sqlite3
 from collections.abc import Callable
@@ -46,6 +46,7 @@ POLICIES = (
         "credential_stuffing", "deny",
         lambda f: "many_accounts_per_device" in f.signals and f.bot >= s.CHALLENGE_SCORE,
     ),
+    Policy("obvious_bot", "deny", lambda f: f.bot >= s.BOT_DENY_SCORE),
     Policy("brute_force", "challenge", lambda f: "many_failures_per_account" in f.signals),
     Policy("stolen_password", "challenge", lambda f: f.password_ok and f.ato >= s.CHALLENGE_SCORE),
     Policy("robot_rhythm", "challenge", lambda f: {"steady_rhythm", "no_mouse"} <= f.signals),

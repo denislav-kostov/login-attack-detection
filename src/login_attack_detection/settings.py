@@ -15,6 +15,8 @@ RHYTHM_SPREAD_MS = 50        # ... with pauses that differ by no more than this
 
 FAST_SUBMIT_MS = 500         # the form was sent faster than this
 
+# Depends on the client: 101 switches it off, for a site that accepts automation.
+BOT_DENY_SCORE = 90          # a bot score that is denied at once
 CHALLENGE_SCORE = 60         # a risk score that is worth an extra check
 
 BOT_POINTS = {
