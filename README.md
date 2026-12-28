@@ -9,7 +9,14 @@ The same bot, the same six leaked passwords, one of which still works:
 | anna, ivan, boris, maria, emil | wrong | wrong password | stopped |
 | **diana** | **correct** | **LOGGED IN** | **stopped** |
 
-This is the simple bot. A smarter one changes its device every three accounts, moves the mouse and types like a person: see the measurement.
+This is the simple bot. A smarter one changes its device every three accounts, moves the mouse and types like a person. In two live runs it reached Diana in the same situation, with four emails tried that have no account here, one short of what the `leaked_list` policy needs:
+
+| Smart bot, live | Unknown emails before Diana | Diana, correct password |
+| --- | --- | --- |
+| Before the last fix | 4 | **LOGGED IN** |
+| After it | 4 | **stopped** by `stolen_password` |
+
+The fix does not count anything: a correct password typed by an automated browser is challenged at once.
 
 Status: a learning project. Everything runs on one computer with made-up accounts and people.
 
