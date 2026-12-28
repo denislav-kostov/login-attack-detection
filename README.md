@@ -88,7 +88,7 @@ uv run python -m login_attack_detection.simulation
 
 ## What did not work
 
-- **"No mouse and a very fast submit means a bot."** The author pressing Enter again on a filled form looks exactly like that. These signals now only add a few points.
+- **"No mouse and a very fast submit means a bot."** The author pressing Enter again on a filled form looks exactly like that. A fast submit now adds only a few points and a missing mouse none.
 - **Policies that only looked at repetition.** The first three attempts of an obvious bot were allowed, even with a correct password. `obvious_bot` closes that. It also blocks harmless automation, such as a client's own tests, so `BOT_DENY_SCORE` is a setting each client decides on.
 - **Counting only by device and account.** A bot that changed its device every three accounts stayed under every limit and got into all 60 accounts. What it could not change was its list: most of the emails had no account here.
 - **Counting only by address.** The first version of `leaked_list` stopped that bot but also challenged 87% of the innocent people behind the same mobile address. Letting through devices already known for the account brought that down to 4%.
